@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Kegiatan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
@@ -76,5 +77,33 @@ class SharedHostingRoutingTest extends TestCase
             ->withSession(['two_factor_verified' => true])
             ->get('/')
             ->assertRedirect('/dashboard');
+    }
+
+    public function test_sitemap_xml_returns_valid_xml_with_public_and_kegiatan_urls(): void
+    {
+        $kegiatan = Kegiatan::create([
+            'judul' => 'Kajian Rutin PC Fatayat NU Sukabumi',
+            'tanggal' => '2026-08-01',
+            'waktu' => '09:00:00',
+            'lokasi' => 'Kabupaten Sukabumi',
+            'kategori' => 'Kajian',
+            'peserta' => 100,
+            'status' => 'completed',
+        ]);
+
+        $response = $this->get('/sitemap.xml');
+
+        $response->assertStatus(200);
+        $this->assertStringContainsString('application/xml', (string) $response->headers->get('Content-Type'));
+        $response->assertSee('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', false);
+        $response->assertSee('/tentang</loc>', false);
+        $response->assertSee('/struktur-organisasi</loc>', false);
+        $response->assertSee('/pengajuan-data-pac</loc>', false);
+        $response->assertSee('/kegiatan/'.$kegiatan->id.'</loc>', false);
+        $response->assertDontSee('/login</loc>', false);
+        $response->assertDontSee('/dashboard</loc>', false);
+
+        $parsed = simplexml_load_string($response->getContent());
+        $this->assertNotFalse($parsed, 'Output /sitemap.xml harus valid XML.');
     }
 }

@@ -1,2 +1,13 @@
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /login
+Disallow: /two-factor-challenge
+Disallow: /dashboard
+Disallow: /anggota
+Disallow: /data-pac
+Disallow: /pengajuan-pac
+Disallow: /laporan
+Disallow: /pengaturan
+Disallow: /api/
+
+Sitemap: https://fatayatkabsukabumi.or.id/sitemap.xml

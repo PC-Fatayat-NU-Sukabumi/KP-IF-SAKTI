@@ -23,6 +23,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [SpaController::class, 'home'])
     ->name('home');
 
+Route::get('/sitemap.xml', [SpaController::class, 'sitemap'])
+    ->name('sitemap');
+
 Route::view('/login', 'login')
     ->name('login');
 

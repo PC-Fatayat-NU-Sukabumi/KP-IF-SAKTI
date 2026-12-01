@@ -13,6 +13,15 @@ class AuditIssuesResolvedTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_login_page_does_not_expose_admin_credentials(): void
+    {
+        $response = $this->get('/login');
+
+        $response->assertStatus(200);
+        $response->assertDontSee('Kredensial Akun Admin');
+        $response->assertDontSee('admin@fatayatnu.or.id');
+    }
+
     public function test_auth_login_rejects_invalid_credentials_and_no_bypass(): void
     {
         $user = User::factory()->superAdmin()->create([

@@ -1,27 +1,30 @@
 # =============================================================================
-# Root .htaccess untuk Shared Hosting (Hostinger public_html)
+# Root .htaccess untuk Shared Hosting (Hostinger public_html / LiteSpeed)
 # -----------------------------------------------------------------------------
 # Mengarahkan seluruh trafik ke backend/public/ tanpa mengekspos file sensitif
 # seperti .env, .git, backend/app, frontend, atau scripts.
 # =============================================================================
 
+DirectoryIndex index.php index.html
 Options -Indexes
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
     # Blokir akses langsung ke file/folder tersembunyi (.env, .git, .htaccess, dll)
-    RewriteRule (^|/)\. - [F,L]
+    # Kecualikan /.well-known/ agar verifikasi SSL (AutoSSL / Let's Encrypt) tetap jalan
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
 
-    # Blokir akses langsung ke folder sumber & konfigurasi internal
-    RewriteRule ^(backend/(app|bootstrap|config|database|resources|routes|storage|tests|vendor)|frontend|scripts|docs|docker)/ - [F,L]
+    # Blokir akses langsung ke folder & file sumber internal (tetap izinkan backend/public & backend/icons)
+    RewriteRule ^(backend/(app|bootstrap|config|database|resources|routes|storage|tests|vendor|artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js)|frontend|scripts|docs|docker)(?:/|$) - [F,L]
 
-    # Arahkan semua request lain ke backend/public/
-    RewriteCond %{REQUEST_URI} !^/backend/public/
-    RewriteRule ^(.*)$ backend/public/$1 [L]
+    # Arahkan semua request lain ke backend/public/ (aman dari rewrite loop di LiteSpeed & Apache)
+    RewriteCond %{ENV:REDIRECT_STATUS} ^$
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteRule ^((?!backend/public(?:/|$)).*)$ backend/public/$1 [L,QSA]
 </IfModule>
 
-<FilesMatch "(\.(env|git|gitignore|gitattributes|lock|md|yml|yaml|sh|py|sql|sqlite|sqlite3)|composer\.json|package\.json|Dockerfile)$">
+<FilesMatch "(\.(env|git|gitignore|gitattributes|lock|md|yml|yaml|sh|py|sql|sqlite|sqlite3)|composer\.json|package\.json|package-lock\.json|Dockerfile)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>

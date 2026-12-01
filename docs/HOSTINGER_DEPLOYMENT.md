@@ -69,8 +69,8 @@ Script ini akan menghasilkan file siap upload:
    DB_PASSWORD=PasswordDatabaseAnda
 
    QUEUE_CONNECTION=sync
-   SESSION_DRIVER=database
-   CACHE_STORE=database
+   SESSION_DRIVER=file
+   CACHE_STORE=file
    ```
 
 ### Langkah 4: Migrasi Database & Optimasi (via SSH Hostinger)
@@ -131,18 +131,40 @@ Setelah itu, setiap `git push origin production` (atau klik **Run workflow** di 
 
 Jika Anda menghubungkan repositori GitHub langsung melalui **hPanel → Advanced → Git**:
 
-1. Atur branch ke `production` dan target directory ke `public_html` (default Hostinger).
-2. Setelah pull selesai, masuk via SSH ke `public_html/backend`:
+1. Pastikan folder `public_html/` bersih dari file bawaan Hostinger (seperti `default.php`) sebelum pull pertama.
+2. Atur branch ke `production` dan target directory ke `public_html` (default Hostinger), lalu klik **Deploy**.
+3. Setelah pull selesai, masuk via SSH ke `public_html/backend` dan pastikan versi PHP CLI `>= 8.2` (`php -v`):
    ```bash
-   composer install --no-dev --optimize-autoloader
+   cd ~/domains/domainanda.com/public_html/backend
+   php -v
+
+   # Install dependensi PHP produksi (wajib karena folder vendor/ tidak di-commit ke Git)
+   composer install --no-dev --optimize-autoloader --no-interaction
+
+   # Siapkan folder cache/storage & permission
+   mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+   chmod -R 755 storage bootstrap/cache
+
+   # Buat .env sekali saja pada deploy pertama
    cp .env.sharedhosting.example .env
-   # Edit .env (APP_URL, FRONTEND_URL, DB_*)
+   # Edit .env (APP_URL, FRONTEND_URL, DB_DATABASE, DB_USERNAME, DB_PASSWORD)
+
    php artisan key:generate
    php artisan migrate --force --seed
    php artisan storage:link
+   php artisan optimize:clear
    php artisan optimize
    ```
-   *(Artefak build React di `backend/public/assets/` dan `backend/public/spa.html` sudah ikut ter-commit di branch `production`, sehingga tidak perlu Node.js di server.)*
+   *(Artefak build React di `backend/public/assets/` & `backend/public/spa.html` serta aset Vite Admin di `backend/public/build/` sudah ikut ter-commit di branch `production`, sehingga tidak perlu Node.js di server.)*
+
+4. Untuk deploy ulang berikutnya (setelah klik **Deploy** di hPanel Git):
+   ```bash
+   cd ~/domains/domainanda.com/public_html/backend
+   composer install --no-dev --optimize-autoloader --no-interaction
+   php artisan migrate --force
+   php artisan optimize:clear
+   php artisan optimize
+   ```
 
 ---
 
@@ -161,7 +183,8 @@ Jika Anda menghubungkan repositori GitHub langsung melalui **hPanel → Advanced
 
 | Gejala | Penyebab & Solusi |
 | :--- | :--- |
-| **500 Internal Server Error** | Cek `backend/storage/logs/laravel.log`. Pastikan `APP_KEY` sudah terisi, versi PHP >= 8.2, dan permission folder `backend/storage` & `backend/bootstrap/cache` bernilai `755` atau `775`. |
+| **500 Internal Server Error (Laravel)** | Cek `backend/storage/logs/laravel.log` (atau aktifkan sementara `APP_DEBUG=true` di `.env` lalu kembalikan ke `false`). Pastikan `APP_KEY` sudah terisi, `composer install --no-dev` sudah dijalankan (`backend/vendor/` ada), `SESSION_DRIVER=file` & `CACHE_STORE=file`, dan migrasi database sudah dijalankan (`php artisan migrate --force`). |
+| **500 Internal Server Error (Polos / LiteSpeed)** | Cek Error Log di hPanel. Pastikan versi PHP di **hPanel → PHP Configuration** minimal **8.2**, `backend/vendor/autoload.php` ada, dan permission `backend/storage` serta `backend/bootstrap/cache` bernilai `755`. |
 | **403 Forbidden di halaman utama** | Pastikan file `.htaccess` di `public_html/` ada (tampilkan hidden files di File Manager) dan `mod_rewrite` aktif. |
-| **CSRF Token Mismatch / gagal login** | Pastikan `APP_URL` dan `FRONTEND_URL` di `.env` memakai `https://` yang sama persis dengan URL browser, lalu jalankan `php artisan config:clear && php artisan optimize`. |
-| **Gambar upload tidak muncul** | Jalankan `php artisan storage:link` via SSH, atau pastikan folder `backend/storage/app/public/` ada dan permission-nya `755`. |
+| **CSRF Token Mismatch / gagal login** | Pastikan `APP_URL` dan `FRONTEND_URL` di `.env` memakai `https://` yang sama persis dengan URL browser, lalu jalankan `php artisan optimize:clear && php artisan optimize`. |
+| **Gambar upload tidak muncul** | Jalankan `php artisan storage:link` via SSH, atau pastikan folder `backend/storage/app/public/` ada dan permission-nya `755` (fallback route `/storage/{path}` akan menyajikan file secara otomatis bila symlink tidak tersedia). |

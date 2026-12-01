@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\HealthApiController;
 use App\Http\Controllers\Api\KegiatanApiController;
 use App\Http\Controllers\Api\PacApiController;
 use App\Http\Controllers\Api\StatsApiController;
@@ -12,6 +13,9 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::middleware('throttle:api')->group(function () {
+    // HEALTH CHECK (verifikasi koneksi database & kesiapan tabel)
+    Route::get('/health', [HealthApiController::class, 'index']);
+
     // KEGIATAN ENDPOINTS (search, filter, pagination)
     Route::get('/kegiatan', [KegiatanApiController::class, 'index']);
     Route::get('/kegiatan/{id}', [KegiatanApiController::class, 'show']);

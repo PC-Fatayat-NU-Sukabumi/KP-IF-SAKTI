@@ -127,7 +127,10 @@ class AnggotaSeeder extends Seeder
                 ->first();
 
             $item['pac_id'] = $pacRecord?->id;
-            Anggota::create($item);
+            Anggota::updateOrCreate(
+                ['email' => $item['email']],
+                $item
+            );
         }
     }
 }

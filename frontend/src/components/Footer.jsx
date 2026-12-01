@@ -126,11 +126,6 @@ function Footer() {
                   Kontak
                 </a>
               </li>
-              <li>
-                <a href="/login" className="hover:text-green-300 transition cursor-pointer text-green-200 font-semibold">
-                  Portal Admin
-                </a>
-              </li>
             </ul>
           </div>
 
@@ -162,10 +157,6 @@ function Footer() {
             <p className="text-sm text-gray-300 text-center sm:text-right font-medium">
               © 2026 PC Fatayat NU Kabupaten Sukabumi. All rights reserved.
             </p>
-            <span className="hidden sm:inline text-gray-400">•</span>
-            <a href="/login" className="text-xs text-gray-300 hover:text-white transition font-medium underline underline-offset-2">
-              Login Admin
-            </a>
           </div>
         </div>
       </div>

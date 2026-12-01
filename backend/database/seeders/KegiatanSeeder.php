@@ -163,7 +163,13 @@ class KegiatanSeeder extends Seeder
         ];
 
         foreach ($kegiatan as $item) {
-            Kegiatan::create($item);
+            Kegiatan::firstOrCreate(
+                [
+                    'judul' => $item['judul'],
+                    'tanggal' => $item['tanggal'],
+                ],
+                $item
+            );
         }
     }
 }

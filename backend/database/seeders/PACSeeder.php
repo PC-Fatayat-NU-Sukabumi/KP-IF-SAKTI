@@ -126,7 +126,13 @@ class PACSeeder extends Seeder
 
         foreach ($pacs as $item) {
             unset($item['total_kegiatan']);
-            PAC::create($item);
+            PAC::firstOrCreate(
+                [
+                    'nama_pac' => $item['nama_pac'],
+                    'kecamatan' => $item['kecamatan'],
+                ],
+                $item
+            );
         }
     }
 }

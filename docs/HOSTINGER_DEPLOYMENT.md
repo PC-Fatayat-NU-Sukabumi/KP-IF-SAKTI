@@ -150,7 +150,9 @@ Jika Anda menghubungkan repositori GitHub langsung melalui **hPanel → Advanced
    # Edit .env (APP_URL, FRONTEND_URL, DB_DATABASE, DB_USERNAME, DB_PASSWORD)
 
    php artisan key:generate
+   php artisan db:check
    php artisan migrate --force --seed
+   php artisan db:check
    php artisan storage:link
    php artisan optimize:clear
    php artisan optimize
@@ -170,12 +172,13 @@ Jika Anda menghubungkan repositori GitHub langsung melalui **hPanel → Advanced
 
 ## Verifikasi Setelah Deploy
 
-1. Buka `https://domainanda.com` → Website publik React SPA tampil normal, peta PAC termuat, dan refresh di halaman seperti `/tentang` atau `/pengajuan-data-pac` tidak menghasilkan 404.
-2. Buka `https://domainanda.com/login` → Halaman login Admin Laravel tampil normal.
-3. Login menggunakan akun default seeder (segera ubah password setelah login pertama):
+1. Buka `https://domainanda.com/api/health` → harus mengembalikan HTTP `200` dengan `{"status":"ok","database":"connected","schema_ready":true}` (atau jalankan `php artisan db:check` via SSH untuk melihat detail status koneksi & jumlah baris tiap tabel).
+2. Buka `https://domainanda.com` → Website publik React SPA tampil normal, peta PAC termuat, dan refresh di halaman seperti `/tentang` atau `/pengajuan-data-pac` tidak menghasilkan 404.
+3. Buka `https://domainanda.com/login` → Halaman login Admin Laravel tampil normal.
+4. Login menggunakan akun default seeder (segera ubah password setelah login pertama):
    - Email: `admin@fatayatnu.or.id`
    - Password: `password`
-4. Pastikan file sensitif terlindungi: mengakses `https://domainanda.com/.env` atau `https://domainanda.com/backend/.env` harus mengembalikan **403 Forbidden**.
+5. Pastikan file sensitif terlindungi: mengakses `https://domainanda.com/.env` atau `https://domainanda.com/backend/.env` harus mengembalikan **403 Forbidden**.
 
 ---
 

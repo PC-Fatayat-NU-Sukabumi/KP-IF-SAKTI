@@ -9,69 +9,27 @@ use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\PACController;
 use App\Http\Controllers\PengajuanPACController;
 use App\Http\Controllers\PengaturanController;
-use Illuminate\Http\Request;
+use App\Http\Controllers\SpaController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| AUTH
+| AUTH & HALAMAN PUBLIK SPA (React Router di satu domain shared hosting)
 |--------------------------------------------------------------------------
+| Semua route memakai Controller (bukan Closure) agar `php artisan optimize`
+| dan `php artisan route:cache` bebas serialisasi closure / eval().
 */
 
-/*
-|--------------------------------------------------------------------------
-| SPA SERVING HELPERS (shared hosting: Laravel menyajikan React build)
-|--------------------------------------------------------------------------
-| Prioritas: build yang sudah disalin ke public/spa.html (shared hosting),
-| lalu fallback ke layout Docker/VPS.
-*/
-$findSpa = static function (): ?string {
-    foreach ([
-        public_path('spa.html'),
-        '/var/www/frontend/index.html',
-        base_path('../frontend/dist/index.html'),
-        public_path('../../frontend/dist/index.html'),
-    ] as $path) {
-        if (is_file($path)) {
-            return $path;
-        }
-    }
-
-    return null;
-};
-
-$serveSpa = static function () use ($findSpa) {
-    if ($path = $findSpa()) {
-        return response()->file($path);
-    }
-
-    abort(404);
-};
-
-Route::get('/', function () use ($findSpa) {
-    if (auth()->check()) {
-        return redirect('/dashboard');
-    }
-
-    if ($path = $findSpa()) {
-        return response()->file($path);
-    }
-
-    return view('login');
-})->name('home');
+Route::get('/', [SpaController::class, 'home'])
+    ->name('home');
 
 Route::view('/login', 'login')
     ->name('login');
 
-/*
-|--------------------------------------------------------------------------
-| HALAMAN PUBLIK SPA (React Router) — dilayani Laravel di satu domain
-|--------------------------------------------------------------------------
-*/
-Route::get('/tentang', $serveSpa);
-Route::get('/tentang/struktur-organisasi', $serveSpa);
-Route::get('/struktur-organisasi', $serveSpa);
-Route::get('/pengajuan-data-pac', $serveSpa);
+Route::get('/tentang', [SpaController::class, 'showSpa']);
+Route::get('/tentang/struktur-organisasi', [SpaController::class, 'showSpa']);
+Route::get('/struktur-organisasi', [SpaController::class, 'showSpa']);
+Route::get('/pengajuan-data-pac', [SpaController::class, 'showSpa']);
 
 Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:login');
@@ -90,9 +48,8 @@ Route::post('/two-factor-challenge/resend', [AuthController::class, 'resendTwoFa
 Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
-Route::get('/csrf-token', fn () => response()->json([
-    'token' => csrf_token(),
-]))->name('csrf-token');
+Route::get('/csrf-token', [SpaController::class, 'csrfToken'])
+    ->name('csrf-token');
 
 /*
 |--------------------------------------------------------------------------
@@ -100,38 +57,11 @@ Route::get('/csrf-token', fn () => response()->json([
 |--------------------------------------------------------------------------
 */
 
-Route::get('/kegiatan', function (Request $request) use ($findSpa) {
-    if (auth()->check()) {
-        $user = auth()->user();
-        if ($user && $user->two_factor_enabled && ! $request->session()->get('two_factor_verified', false)) {
-            return redirect('/two-factor-challenge');
-        }
+Route::get('/kegiatan', [SpaController::class, 'kegiatanIndex'])
+    ->name('kegiatan.index');
 
-        return app(KegiatanController::class)->index($request);
-    }
-
-    if ($path = $findSpa()) {
-        return response()->file($path);
-    }
-
-    return app(KegiatanController::class)->index($request);
-})->name('kegiatan.index');
-
-Route::get('/kegiatan/{id}', function (Request $request, $id) use ($findSpa) {
-    if ($request->wantsJson() || $request->ajax()) {
-        return app(KegiatanController::class)->show((int) $id);
-    }
-
-    if (auth()->check()) {
-        return app(KegiatanController::class)->show((int) $id);
-    }
-
-    if ($path = $findSpa()) {
-        return response()->file($path);
-    }
-
-    return app(KegiatanController::class)->show((int) $id);
-})->name('kegiatan.show');
+Route::get('/kegiatan/{id}', [SpaController::class, 'kegiatanShow'])
+    ->name('kegiatan.show');
 
 /*
 |--------------------------------------------------------------------------
@@ -323,19 +253,9 @@ Route::middleware(['auth', '2fa'])->group(function () {
 | langsung sebelum menyentuh Laravel. Route ini menjadi fallback aman bila
 | fungsi symlink() dinonaktifkan di shared hosting.
 */
-Route::get('/storage/{path}', function (string $path) {
-    $baseDir = realpath(storage_path('app/public'));
-    if ($baseDir === false) {
-        abort(404);
-    }
-
-    $fullPath = realpath($baseDir.DIRECTORY_SEPARATOR.$path);
-    if ($fullPath === false || ! str_starts_with($fullPath, $baseDir.DIRECTORY_SEPARATOR) || ! is_file($fullPath)) {
-        abort(404);
-    }
-
-    return response()->file($fullPath);
-})->where('path', '.*')->name('storage.fallback');
+Route::get('/storage/{path}', [SpaController::class, 'storageFallback'])
+    ->where('path', '.*')
+    ->name('storage.fallback');
 
 /*
 |--------------------------------------------------------------------------
@@ -345,14 +265,4 @@ Route::get('/storage/{path}', function (string $path) {
 | dikembalikan ke index.html SPA supaya React Router menanganinya
 | (termasuk halaman NotFound milik SPA).
 */
-Route::fallback(function (Request $request) use ($findSpa) {
-    if ($request->is('api/*') || $request->is('storage/*')) {
-        abort(404);
-    }
-
-    if ($path = $findSpa()) {
-        return response()->file($path);
-    }
-
-    abort(404);
-});
+Route::fallback([SpaController::class, 'fallback']);
